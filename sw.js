@@ -1,5 +1,5 @@
 /* Roda Nama: caches the app so it opens without internet. Change CACHE when roda.html is updated. */
-var CACHE = 'roda-nama-v2';
+var CACHE = 'roda-nama-v3';
 var FILES = ['./', 'roda.html', 'roda.webmanifest', 'roda-192.png', 'roda-512.png', 'roda-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
