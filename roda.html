@@ -168,14 +168,46 @@ body{font-family:ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-se
     g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     s.connect(bp); bp.connect(g); g.connect(master); s.start(now);
   }
-  function sndTick(speed) { tone(1500 + speed * 600, 0, 0.05, 'triangle', 0.22, 750); }
-  function sndWhoosh() { noise(0, 0.9, 0.28, 300, 2600); }
+  var clickBuf = null;
+  function getClick() {
+    if (clickBuf && clickBuf.sampleRate === AC.sampleRate) return clickBuf;
+    var len = Math.floor(AC.sampleRate * 0.04), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (AC.sampleRate * 0.0075));
+    d[0] = 0.9; d[1] = -0.9; d[2] = 0.7;
+    clickBuf = buf; return buf;
+  }
+  /* dry, sharp "tak" like a wheel flapper */
+  function click(vol) {
+    if (!AC || !soundOn) return;
+    var now = AC.currentTime, s = AC.createBufferSource();
+    s.buffer = getClick(); s.playbackRate.value = 0.92 + Math.random() * 0.16;
+    var bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300 + Math.random() * 400; bp.Q.value = 0.4;
+    var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = 0.5;
+    var g = AC.createGain(); g.gain.value = vol;
+    s.connect(bp); bp.connect(lp); lp.connect(g); g.connect(master); s.start(now);
+  }
+  function sndTick() { click(1.5); }
+  /* sustained brass-like voice: saw pair through a low-pass filter */
+  function voice(f, t0, hold, rel, vol) {
+    if (!AC || !soundOn) return;
+    var now = AC.currentTime + t0, end = now + hold + rel;
+    var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3300; lp.Q.value = 0.6;
+    var g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+    g.gain.setValueAtTime(vol, now + hold); g.gain.exponentialRampToValueAtTime(0.0001, end);
+    lp.connect(g); g.connect(master);
+    [-7, 7].forEach(function (det) {
+      var o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+      o.connect(lp); o.start(now); o.stop(end + 0.05);
+    });
+  }
+  /* big "ta-da": C major (add 9) chord, about 1.2 s held then 0.8 s fade */
   function sndWin() {
-    tone(140, 0, 0.45, 'sine', 0.5, 45);
-    [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, 0.05 + i * 0.12, 0.28, 'triangle', 0.26); });
-    [523.25, 659.25, 783.99, 1046.5].forEach(function (f) { tone(f, 0.55, 1.5, 'triangle', 0.15); });
-    noise(0.55, 1.0, 0.22, 1500, 6500);
-    for (var i = 0; i < 9; i++) tone(2000 + Math.random() * 2200, 0.6 + i * 0.09, 0.22, 'sine', 0.07);
+    [261.63, 329.63, 392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f) { voice(f, 0, 1.15, 1.05, 0.035); });
+    [587.33, 987.77, 1567.98].forEach(function (f) { voice(f, 0, 1.0, 1.1, 0.018); });
+    tone(164.81, 0, 1.6, 'triangle', 0.12); tone(196, 0, 1.6, 'triangle', 0.1);
+    noise(0, 0.5, 0.1, 2500, 7000);
+    for (var i = 0; i < 6; i++) tone(2093 + Math.random() * 1500, 0.03 + i * 0.07, 0.35, 'sine', 0.035);
   }
 
   /* ---------- wheel drawing ---------- */
@@ -250,12 +282,11 @@ body{font-family:ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-se
     var fin = mod(-pos, PI2);
     var delta = mod(fin - angle, PI2) + PI2 * (6 + Math.floor(Math.random() * 3));
     var from = angle, dur = 6500, t0 = performance.now(), lastIdx = idxAt(angle), lastTick = 0;
-    sndWhoosh();
     function step(now) {
       var t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 4);
       angle = from + delta * e; draw();
       var idx = idxAt(angle);
-      if (idx !== lastIdx) { lastIdx = idx; if (now - lastTick > 32) { lastTick = now; sndTick(1 - t); flick(); } }
+      if (idx !== lastIdx) { lastIdx = idx; if (now - lastTick > 32) { lastTick = now; sndTick(); flick(); } }
       if (t < 1) requestAnimationFrame(step); else finish(w);
     }
     requestAnimationFrame(step);
@@ -341,7 +372,7 @@ body{font-family:ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-se
   $('clr').onclick = function () { if (!names.length || confirm('Kosongkan semua nama?')) { setNames([]); ta.focus(); } };
   $('clrR').onclick = function () { if (!results.length || confirm('Padam semua keputusan?')) { results = []; save(); renderCounts(); renderResults(); } };
   $('rm').onclick = function () { removeWin = !removeWin; save(); renderToggles(); };
-  $('snd').onclick = function () { soundOn = !soundOn; save(); renderToggles(); if (soundOn) { ensureAudio(); sndTick(0.5); } };
+  $('snd').onclick = function () { soundOn = !soundOn; save(); renderToggles(); if (soundOn) { ensureAudio(); sndTick(); } };
   $('present').onclick = function () { $('app').classList.toggle('present'); };
   $('hub').onclick = spin;
   canvas.onclick = spin;
@@ -356,6 +387,7 @@ body{font-family:ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-se
   window.addEventListener('resize', fit);
   if (window.ResizeObserver) new ResizeObserver(fit).observe($('stage'));
 
+  if (window.__test) window.__snd = { tick: function(){ ensureAudio(); sndTick(); }, win: function(){ ensureAudio(); sndWin(); } };
   if (!load()) names = ['Ali', 'Siti', 'Ahmad', 'Mei Ling', 'Raju', 'Aina'];
   ta.value = names.join('\n');
   renderCounts(); renderResults(); renderToggles(); fit();
