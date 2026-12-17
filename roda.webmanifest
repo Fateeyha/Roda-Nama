@@ -1,0 +1,18 @@
+{
+  "id": "./roda.html",
+  "name": "Roda Nama",
+  "short_name": "Roda Nama",
+  "description": "Roda nama untuk cabutan bertuah dan permainan.",
+  "start_url": "./roda.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#7b5cff",
+  "theme_color": "#7b5cff",
+  "lang": "ms",
+  "icons": [
+    { "src": "roda-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "roda-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "roda-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
